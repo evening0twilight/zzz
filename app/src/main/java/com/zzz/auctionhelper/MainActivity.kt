@@ -43,14 +43,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "绝区零 3.4 拍卖大亨助手"
+            text = "绝区零 拍卖大亨助手 v2.0"
             setTextColor(Color.parseColor("#D4FF00"))
             textSize = 22f
             setPadding(0, 0, 0, 24)
         }
 
         val desc = TextView(this).apply {
-            text = "纯只读截屏识色工具（已按 12×10 棋盘实机标定）：\n1. 先授予「悬浮窗权限」\n2. 点击「启动悬浮窗」并允许录制屏幕\n3. 切入《绝区零》拍卖界面，点悬浮窗「一键识盘」"
+            text = "大赢靠抢、小赢靠躺 · 本地识色与离线中文识别：\n1. 先授予「悬浮窗权限」\n2. 点击「启动悬浮窗」并允许录制屏幕\n3. 进入横屏拍卖界面，点「一键识盘」，核对估值与本局投入后再出价"
             setTextColor(Color.parseColor("#CCCCCC"))
             textSize = 14f
             setPadding(0, 0, 0, 48)

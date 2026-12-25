@@ -13,6 +13,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -29,10 +30,10 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ScrollView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
-import java.text.NumberFormat
-import java.util.Locale
+import java.util.concurrent.Executors
 
 class OverlayService : Service() {
 
@@ -50,7 +51,13 @@ class OverlayService : Service() {
     private var imageReader: ImageReader? = null
 
     private lateinit var tvStatus: TextView
-    private lateinit var tvEv: TextView
+    private lateinit var tvAmounts: TextView
+    private lateinit var tvClues: TextView
+    private lateinit var scanButton: Button
+    private val worker = Executors.newSingleThreadExecutor()
+    private val scanner = lazy { AuctionScanner() }
+    private var pendingImage: Image? = null
+    private var scanId = 0
     private lateinit var tvBid: TextView
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -121,8 +128,9 @@ class OverlayService : Service() {
         val previousReader = imageReader
         if (previousReader != null && previousReader.width == width && previousReader.height == height) return
 
+        if (previousReader != null) cancelScan("画面尺寸已变化，请重新识盘")
         val density = resources.configuration.densityDpi
-        imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+        imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
         try {
             // 同一次录屏授权只能创建一个 VirtualDisplay，旋转时替换输出表面。
             if (virtualDisplay == null) {
@@ -154,6 +162,7 @@ class OverlayService : Service() {
     }
 
     private fun releaseProjection(stopProjection: Boolean = true) {
+        cancelScan("")
         val projection = mediaProjection
         mediaProjection = null
         projection?.unregisterCallback(projectionCallback)
@@ -174,27 +183,32 @@ class OverlayService : Service() {
         }
 
         val title = TextView(this).apply {
-            text = "⚡ 拍卖大亨估价 HUD"
+            text = "拍卖大亨 v2.0  ·  大赢靠抢，小赢靠躺"
             setTextColor(Color.parseColor("#D4FF00"))
             textSize = 13f
         }
 
         tvStatus = TextView(this).apply {
-            text = "进入游戏横屏后点「一键识盘」"
+            text = "等待翻牌或点击识盘"
             setTextColor(Color.parseColor("#CCCCCC"))
             textSize = 11f
         }
 
-        tvEv = TextView(this).apply {
-            text = "期望 EV: --"
+        tvAmounts = TextView(this).apply {
+            text = ""
             setTextColor(Color.WHITE)
             textSize = 14f
         }
 
         tvBid = TextView(this).apply {
-            text = "建议最高出价: --"
+            text = ""
             setTextColor(Color.parseColor("#4ADE80"))
             textSize = 13f
+        }
+
+        tvClues = TextView(this).apply {
+            setTextColor(Color.parseColor("#FFE7AF"))
+            textSize = 11f
         }
 
         val btnRow = LinearLayout(this).apply {
@@ -202,7 +216,7 @@ class OverlayService : Service() {
             setPadding(0, 10, 0, 0)
         }
 
-        val btnScan = Button(this).apply {
+        scanButton = Button(this).apply {
             text = "一键识盘"
             textSize = 11f
             setOnClickListener { captureAndAnalyze() }
@@ -214,17 +228,29 @@ class OverlayService : Service() {
             setOnClickListener { stopSelf() }
         }
 
-        btnRow.addView(btnScan)
+        btnRow.addView(scanButton)
         btnRow.addView(btnClose)
 
+        val density = resources.displayMetrics.density
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(tvStatus)
+            addView(tvAmounts)
+            addView(tvBid)
+            addView(tvClues)
+        }
+        val scroll = object : ScrollView(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val limit = (resources.displayMetrics.heightPixels * 0.48f).toInt()
+                super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(limit, View.MeasureSpec.AT_MOST))
+            }
+        }.apply { addView(details) }
         container.addView(title)
-        container.addView(tvStatus)
-        container.addView(tvEv)
-        container.addView(tvBid)
+        container.addView(scroll)
         container.addView(btnRow)
 
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            minOf((310 * density).toInt(), resources.displayMetrics.widthPixels),
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
@@ -240,7 +266,7 @@ class OverlayService : Service() {
         var initY = 0
         var touchX = 0f
         var touchY = 0f
-        container.setOnTouchListener { _, event ->
+        title.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
                     initX = params.x
@@ -263,55 +289,107 @@ class OverlayService : Service() {
         overlayView = container
     }
 
+    private fun clearResult(message: String) {
+        tvStatus.text = message
+        tvAmounts.text = ""
+        tvBid.text = ""
+        tvClues.text = ""
+    }
+
+    private fun cancelScan(message: String) {
+        scanId++
+        imageReader?.setOnImageAvailableListener(null, null)
+        pendingImage?.close()
+        pendingImage = null
+        overlayView?.let {
+            it.visibility = View.VISIBLE
+            scanButton.isEnabled = true
+            clearResult(message)
+        }
+    }
+
     private fun captureAndAnalyze() {
-        // Android 14+ 以系统回调的录制区域为准，单应用录屏尺寸可能不同于整屏。
+        val overlay = overlayView ?: return
+        if (!scanButton.isEnabled) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val metrics = displayMetrics()
-            if (imageReader?.width != metrics.widthPixels || imageReader?.height != metrics.heightPixels) {
-                try {
-                    setupVirtualDisplay(metrics.widthPixels, metrics.heightPixels)
-                    tvStatus.text = "已适配屏幕分辨率，请再点一次识盘"
-                } catch (e: Exception) {
-                    failProjection("调整录屏尺寸失败", e)
-                }
+            try {
+                setupVirtualDisplay(metrics.widthPixels, metrics.heightPixels)
+            } catch (e: Exception) {
+                failProjection("调整录屏尺寸失败", e)
                 return
             }
         }
-
-        val image = imageReader?.acquireLatestImage()
-        if (image == null) {
-            tvStatus.text = "未获取到画面帧，请稍后重试"
-            return
-        }
-
+        val reader = imageReader ?: return
+        val id = ++scanId
+        scanButton.isEnabled = false
+        overlay.visibility = View.INVISIBLE
+        clearResult("正在识盘…")
         try {
-            val plane = image.planes[0]
-            val buffer = plane.buffer
-            val pixelStride = plane.pixelStride
-            val rowStride = plane.rowStride
-            val rowPadding = rowStride - pixelStride * image.width
-
-            val bitmap = Bitmap.createBitmap(
-                image.width + rowPadding / pixelStride,
-                image.height,
-                Bitmap.Config.ARGB_8888
-            )
-            bitmap.copyPixelsFromBuffer(buffer)
-            val cropped = Bitmap.createBitmap(bitmap, 0, 0, image.width, image.height)
-            if (cropped !== bitmap) bitmap.recycle()
-
-            val result = BoardAnalyzer.analyze(cropped)
-            cropped.recycle()
-
-            val nf = NumberFormat.getNumberInstance(Locale.US)
-            mainHandler.post {
-                tvStatus.text = result.summaryText
-                tvEv.text = "期望 EV: ${nf.format(result.estimatedEv)}"
-                tvBid.text = "建议最高: ${nf.format(result.safeMaxBid)} (止损 ${nf.format(result.rebateBreakeven)})"
-            }
-        } finally {
-            image.close()
+            // 丢弃隐藏前积压的帧。等待期间只保留最新一帧，避免队列阻塞。
+            reader.acquireLatestImage()?.close()
+            reader.setOnImageAvailableListener({ source ->
+                if (id != scanId || source !== imageReader) return@setOnImageAvailableListener
+                try {
+                    val latest = source.acquireLatestImage() ?: return@setOnImageAvailableListener
+                    pendingImage?.close()
+                    pendingImage = latest
+                } catch (e: Exception) {
+                    cancelScan("获取画面失败：${e.message}")
+                }
+            }, mainHandler)
+            mainHandler.postDelayed({
+                if (id != scanId) return@postDelayed
+                val frame = try {
+                    reader.setOnImageAvailableListener(null, null)
+                    reader.acquireLatestImage()?.use { copyFrame(it) } ?: pendingImage?.let { copyFrame(it) }
+                } catch (e: Exception) {
+                    Log.e("OverlayService", "截图失败", e)
+                    null
+                } finally {
+                    pendingImage?.close()
+                    pendingImage = null
+                    overlay.visibility = View.VISIBLE
+                }
+                if (frame == null) {
+                    cancelScan("未获取到画面帧，请稍后重试")
+                    return@postDelayed
+                }
+                worker.execute {
+                    val result = try {
+                        scanner.value.scan(frame)
+                    } catch (e: Exception) {
+                        Log.e("OverlayService", "识盘失败", e)
+                        null
+                    } finally {
+                        frame.recycle()
+                    }
+                    mainHandler.post {
+                        if (id != scanId || overlayView !== overlay) return@post
+                        scanButton.isEnabled = true
+                        if (result == null) {
+                            clearResult("识盘失败，请重试")
+                        } else {
+                            tvStatus.text = result.status
+                            tvAmounts.text = result.amounts
+                            tvBid.text = result.bid
+                            tvClues.text = result.clues
+                        }
+                    }
+                }
+            }, 120L)
+        } catch (e: Exception) {
+            cancelScan("截图失败：${e.message}")
         }
+    }
+
+    private fun copyFrame(image: Image): Bitmap {
+        val plane = image.planes[0]
+        val paddedWidth = plane.rowStride / plane.pixelStride
+        val bitmap = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
+        bitmap.copyPixelsFromBuffer(plane.buffer)
+        if (paddedWidth == image.width) return bitmap
+        return Bitmap.createBitmap(bitmap, 0, 0, image.width, image.height).also { bitmap.recycle() }
     }
 
     private fun createNotificationChannel() {
@@ -327,7 +405,7 @@ class OverlayService : Service() {
     private fun buildNotification(): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("绝区零拍卖助手运行中")
-            .setContentText("点击悬浮窗即可实时识别盘面并估算期望")
+            .setContentText("点击一键识盘，读取估值、投入与线索")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .build()
     }
@@ -337,5 +415,8 @@ class OverlayService : Service() {
         overlayView?.let { windowManager.removeView(it) }
         overlayView = null
         releaseProjection()
+        mainHandler.removeCallbacksAndMessages(null)
+        worker.execute { if (scanner.isInitialized()) scanner.value.close() }
+        worker.shutdown()
     }
 }
