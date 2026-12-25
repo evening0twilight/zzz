@@ -21,6 +21,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.DisplayMetrics
+import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -28,6 +29,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import java.text.NumberFormat
 import java.util.Locale
@@ -52,6 +54,22 @@ class OverlayService : Service() {
     private lateinit var tvBid: TextView
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private val projectionCallback = object : MediaProjection.Callback() {
+        override fun onStop() {
+            releaseProjection(stopProjection = false)
+            stopSelf()
+        }
+
+        override fun onCapturedContentResize(width: Int, height: Int) {
+            if (virtualDisplay == null || width <= 0 || height <= 0) return
+            try {
+                setupVirtualDisplay(width, height)
+            } catch (e: Exception) {
+                failProjection("调整录屏尺寸失败", e)
+            }
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -61,54 +79,89 @@ class OverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-        } else {
-            startForeground(NOTIF_ID, notification)
-        }
+        if (mediaProjection != null) return START_NOT_STICKY
 
-        val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
-        val data = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent?.getParcelableExtra(EXTRA_DATA)
-        }
+        try {
+            val notification = buildNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            } else {
+                startForeground(NOTIF_ID, notification)
+            }
 
-        if (resultCode == Activity.RESULT_OK && data != null) {
+            val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
+            val data: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent?.getParcelableExtra(EXTRA_DATA)
+            }
+            check(resultCode == Activity.RESULT_OK && data != null) { "缺少录屏授权，请重新授权" }
+
             val mpManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            mediaProjection = mpManager.getMediaProjection(resultCode, data)
-            setupVirtualDisplay()
+            mediaProjection = checkNotNull(mpManager.getMediaProjection(resultCode, data)) { "无法获取录屏会话" }
+            mediaProjection?.registerCallback(projectionCallback, mainHandler)
+            val metrics = displayMetrics()
+            setupVirtualDisplay(metrics.widthPixels, metrics.heightPixels)
             showOverlay()
-        } else {
-            stopSelf()
+        } catch (e: Exception) {
+            failProjection("启动录屏悬浮窗失败", e)
         }
 
         return START_NOT_STICKY
     }
 
-    private fun setupVirtualDisplay() {
-        val metrics = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        windowManager.defaultDisplay.getRealMetrics(metrics)
-        val width = metrics.widthPixels
-        val height = metrics.heightPixels
-        val density = metrics.densityDpi
+    @Suppress("DEPRECATION")
+    private fun displayMetrics() = DisplayMetrics().also {
+        windowManager.defaultDisplay.getRealMetrics(it)
+    }
 
-        imageReader?.close()
+    private fun setupVirtualDisplay(width: Int, height: Int) {
+        val projection = mediaProjection ?: return
+        val previousReader = imageReader
+        if (previousReader != null && previousReader.width == width && previousReader.height == height) return
+
+        val density = resources.configuration.densityDpi
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
+        try {
+            // 同一次录屏授权只能创建一个 VirtualDisplay，旋转时替换输出表面。
+            if (virtualDisplay == null) {
+                virtualDisplay = checkNotNull(projection.createVirtualDisplay(
+                    "ZZZScreenCapture",
+                    width,
+                    height,
+                    density,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                    imageReader?.surface,
+                    null,
+                    null
+                )) { "无法创建虚拟显示" }
+            } else {
+                virtualDisplay?.resize(width, height, density)
+                virtualDisplay?.surface = imageReader?.surface
+            }
+        } finally {
+            previousReader?.close()
+        }
+    }
+
+    private fun failProjection(message: String, error: Exception) {
+        Log.e("OverlayService", message, error)
+        val detail = error.message ?: "无详细信息"
+        Toast.makeText(this, "$message：${error.javaClass.simpleName} - $detail", Toast.LENGTH_LONG).show()
+        releaseProjection()
+        stopSelf()
+    }
+
+    private fun releaseProjection(stopProjection: Boolean = true) {
+        val projection = mediaProjection
+        mediaProjection = null
+        projection?.unregisterCallback(projectionCallback)
         virtualDisplay?.release()
-        virtualDisplay = mediaProjection?.createVirtualDisplay(
-            "ZZZScreenCapture",
-            width,
-            height,
-            density,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            imageReader?.surface,
-            null,
-            null
-        )
+        virtualDisplay = null
+        imageReader?.close()
+        imageReader = null
+        if (stopProjection) projection?.stop()
     }
 
     private fun showOverlay() {
@@ -206,19 +259,23 @@ class OverlayService : Service() {
             }
         }
 
-        overlayView = container
         windowManager.addView(container, params)
+        overlayView = container
     }
 
     private fun captureAndAnalyze() {
-        // 如果屏幕旋转（竖屏切横屏），重建 VirtualDisplay 以匹配当前分辨率
-        val metrics = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        windowManager.defaultDisplay.getRealMetrics(metrics)
-        if (imageReader?.width != metrics.widthPixels || imageReader?.height != metrics.heightPixels) {
-            setupVirtualDisplay()
-            tvStatus.text = "已适配横屏分辨率，请再点一次识盘"
-            return
+        // Android 14+ 以系统回调的录制区域为准，单应用录屏尺寸可能不同于整屏。
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val metrics = displayMetrics()
+            if (imageReader?.width != metrics.widthPixels || imageReader?.height != metrics.heightPixels) {
+                try {
+                    setupVirtualDisplay(metrics.widthPixels, metrics.heightPixels)
+                    tvStatus.text = "已适配屏幕分辨率，请再点一次识盘"
+                } catch (e: Exception) {
+                    failProjection("调整录屏尺寸失败", e)
+                }
+                return
+            }
         }
 
         val image = imageReader?.acquireLatestImage()
@@ -241,7 +298,7 @@ class OverlayService : Service() {
             )
             bitmap.copyPixelsFromBuffer(buffer)
             val cropped = Bitmap.createBitmap(bitmap, 0, 0, image.width, image.height)
-            bitmap.recycle()
+            if (cropped !== bitmap) bitmap.recycle()
 
             val result = BoardAnalyzer.analyze(cropped)
             cropped.recycle()
@@ -279,8 +336,6 @@ class OverlayService : Service() {
         super.onDestroy()
         overlayView?.let { windowManager.removeView(it) }
         overlayView = null
-        virtualDisplay?.release()
-        imageReader?.close()
-        mediaProjection?.stop()
+        releaseProjection()
     }
 }
