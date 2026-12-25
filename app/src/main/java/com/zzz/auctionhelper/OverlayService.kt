@@ -54,6 +54,11 @@ class OverlayService : Service() {
     private lateinit var tvAmounts: TextView
     private lateinit var tvClues: TextView
     private lateinit var scanButton: Button
+    private lateinit var editor: HudEditor
+    private var lastResult: Advice? = null
+    private val rooms = listOf("大众 · 0" to 0L, "新贵 · 5万" to 50000L, "富豪 · 10万" to 100000L)
+    private var room = 0
+    private var proposed = false
     private val worker = Executors.newSingleThreadExecutor()
     private val scanner = lazy { AuctionScanner() }
     private var pendingImage: Image? = null
@@ -82,6 +87,7 @@ class OverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        editor = HudEditor(this, windowManager)
         createNotificationChannel()
     }
 
@@ -162,6 +168,7 @@ class OverlayService : Service() {
     }
 
     private fun releaseProjection(stopProjection: Boolean = true) {
+        editor.dismiss()
         cancelScan("")
         val projection = mediaProjection
         mediaProjection = null
@@ -228,15 +235,42 @@ class OverlayService : Service() {
             setOnClickListener { stopSelf() }
         }
 
-        btnRow.addView(scanButton)
-        btnRow.addView(btnClose)
+        val edit = Button(this).apply {
+            text = "校正"
+            setOnClickListener {
+                if (!scanButton.isEnabled) return@setOnClickListener
+                editor.show(lastResult?.value, lastResult?.cost) { v, c, price ->
+                    val previous = lastResult
+                    val manual = AuctionRules.advise(BoardResult(emptyMap()), v, c, emptyList())
+                    display(manual.copy(
+                        status = "已手动校正 · 下次识盘更新",
+                        clues = previous?.clues.orEmpty(), price = price
+                    ), true)
+                }
+            }
+        }
+        val roomButton = Button(this).apply {
+            text = rooms[room].first
+            setOnClickListener {
+                room = (room + 1) % rooms.size
+                text = rooms[room].first
+                lastResult?.let { display(it, proposed) }
+            }
+        }
+        listOf(scanButton, roomButton, edit, btnClose).forEachIndexed { i, button ->
+            button.minimumWidth = 0
+            button.minWidth = 0
+            button.setPadding(1, 0, 1, 0)
+            button.textSize = 11f
+            btnRow.addView(button, LinearLayout.LayoutParams(0, -2, listOf(1.25f, 1.55f, .85f, .85f)[i]))
+        }
 
         val density = resources.displayMetrics.density
         val details = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(tvStatus)
-            addView(tvAmounts)
             addView(tvBid)
+            addView(tvAmounts)
+            addView(tvStatus)
             addView(tvClues)
         }
         val scroll = object : ScrollView(this) {
@@ -266,9 +300,11 @@ class OverlayService : Service() {
         var initY = 0
         var touchX = 0f
         var touchY = 0f
+        var moved = false
         title.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
+                    moved = false
                     initX = params.x
                     initY = params.y
                     touchX = event.rawX
@@ -276,20 +312,44 @@ class OverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (kotlin.math.abs(event.rawX - touchX) + kotlin.math.abs(event.rawY - touchY) > 6 * density) moved = true
                     params.x = initX + (event.rawX - touchX).toInt()
                     params.y = initY + (event.rawY - touchY).toInt()
                     windowManager.updateViewLayout(container, params)
+                    true
+                }
+                MotionEvent.ACTION_UP -> { if (!moved) title.performClick()
                     true
                 }
                 else -> false
             }
         }
 
+        title.setOnClickListener {
+            val compact = scroll.visibility == View.VISIBLE
+            scroll.visibility = if (compact) View.GONE else View.VISIBLE
+            btnRow.visibility = scroll.visibility
+            title.text = if (compact) "＋ 拍卖助手" else "拍卖大亨 v2.0  ·  大赢靠抢，小赢靠躺"
+            params.width = if (compact) (110 * density).toInt() else minOf((310 * density).toInt(), resources.displayMetrics.widthPixels)
+            windowManager.updateViewLayout(container, params)
+        }
         windowManager.addView(container, params)
         overlayView = container
     }
 
+    private fun display(result: Advice, manual: Boolean = false) {
+        lastResult = result
+        proposed = manual
+        tvStatus.text = result.status
+        tvAmounts.text = result.amounts
+        tvBid.text = if (result.bid.isBlank()) "" else
+            AuctionRules.bidText(result.value, result.cost, rooms[room].second, result.price, manual)
+        tvClues.text = result.clues
+        (tvBid.parent.parent as? ScrollView)?.scrollTo(0, 0)
+    }
+
     private fun clearResult(message: String) {
+        lastResult = null
         tvStatus.text = message
         tvAmounts.text = ""
         tvBid.text = ""
@@ -321,6 +381,7 @@ class OverlayService : Service() {
             }
         }
         val reader = imageReader ?: return
+        editor.dismiss()
         val id = ++scanId
         scanButton.isEnabled = false
         overlay.visibility = View.INVISIBLE
@@ -370,10 +431,7 @@ class OverlayService : Service() {
                         if (result == null) {
                             clearResult("识盘失败，请重试")
                         } else {
-                            tvStatus.text = result.status
-                            tvAmounts.text = result.amounts
-                            tvBid.text = result.bid
-                            tvClues.text = result.clues
+                            display(result)
                         }
                     }
                 }

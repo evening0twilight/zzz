@@ -17,7 +17,7 @@ object BoardAnalyzer {
     private const val ROWS = 10
 
     // 归一化棋盘边界，按每格内缩 15% 的矩形周长投票，避开中央图标。
-    fun analyze(width: Int, height: Int, pixelAt: (Int, Int) -> Int): BoardResult {
+    fun analyze(width: Int, height: Int, region: Region = ScanLayout.wide.board, pixelAt: (Int, Int) -> Int): BoardResult {
         val types = CellRarity.values()
         val counts = types.associateWith { 0 }.toMutableMap()
         val votes = IntArray(types.size)
@@ -25,8 +25,8 @@ object BoardAnalyzer {
             val color = classify(pixelAt(x, y)) ?: return
             votes[color.ordinal]++
         }
-        fun x(col: Double) = (width * (0.2031 + col * (0.5797 - 0.2031) / COLS)).roundToInt()
-        fun y(row: Double) = (height * (0.1885 + row * (0.8506 - 0.1885) / ROWS)).roundToInt()
+        fun x(col: Double) = (width * (region.left + col * (region.right - region.left) / COLS)).roundToInt()
+        fun y(row: Double) = (height * (region.top + row * (region.bottom - region.top) / ROWS)).roundToInt()
 
         for (row in 0 until ROWS) {
             val top = y(row + 0.15)

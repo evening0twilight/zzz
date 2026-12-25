@@ -8,9 +8,10 @@
 
     <application
         android:allowBackup="true"
-        android:label="绝区零拍卖助手"
+        android:label="拍卖大亨助手"
+        android:icon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Material3.Dark.NoActionBar">
+        android:theme="@style/Theme.Auction">
 
         <activity
             android:name=".MainActivity"

@@ -1,0 +1,16 @@
+<resources>
+    <color name="auction_lime">#D6FF45</color>
+    <color name="auction_black">#101114</color>
+    <style name="Theme.Auction" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/auction_lime</item>
+        <item name="colorOnPrimary">@color/auction_black</item>
+        <item name="colorSecondary">@color/auction_lime</item>
+        <item name="colorAccent">@color/auction_lime</item>
+        <item name="android:windowBackground">@color/auction_black</item>
+        <item name="android:statusBarColor">@color/auction_black</item>
+        <item name="android:navigationBarColor">@color/auction_black</item>
+    </style>
+    <item type="id" name="actual_value" />
+    <item type="id" name="final_bid" />
+    <item type="id" name="paid_expenses" />
+</resources>
