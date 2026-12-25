@@ -7,7 +7,8 @@ import java.util.Locale
 data class Valuation(val minVal: Long, val maxVal: Long)
 data class Advice(
     val status: String, val amounts: String, val bid: String, val clues: String,
-    val value: Valuation?, val cost: Long?, val price: Long? = null, val finalAuction: Boolean = false
+    val value: Valuation?, val cost: Long?, val price: Long? = null, val finalAuction: Boolean = false,
+    val step: Long? = null, val leading: Boolean = false
 )
 
 object AuctionRules {
@@ -27,8 +28,14 @@ object AuctionRules {
         return value.toPlainString().substringBefore('.').toLongOrNull()?.takeIf { it <= Int.MAX_VALUE }
     }
 
+    // OCR 可能将代币图标识别成单个非数字字符。严禁从混杂数字中拼接金额。
+    private fun numericLine(text: String, label: String): String {
+        val raw = normalize(text).removePrefix(label).trimStart(':', '¥', '￥')
+        return raw.replaceFirst(Regex("""^[^0-9.,?~—–−-]{1,2}(?=\d)"""), "")
+    }
+
     fun valuation(text: String): Valuation? {
-        val raw = normalize(text).removePrefix("参考估值").trimStart(':', '¥', '￥')
+        val raw = numericLine(text, "参考估值")
         val parts = raw.split(separator)
         if (parts.size != 2) return null
         val lower = parts[0]
@@ -41,7 +48,12 @@ object AuctionRules {
         return Valuation(minVal, maxVal)
     }
 
-    fun cost(text: String) = parseAmount(normalize(text).removePrefix("本局投入").trimStart(':', '¥', '￥'))
+    fun cost(text: String) = parseAmount(numericLine(text, "本局投入"))
+
+    fun parseStep(text: String): Long? {
+        val plus = normalize(text)
+        return if (plus.startsWith('+')) parseAmount(plus.drop(1))?.takeIf { it > 0 } else null
+    }
 
     fun averageTotal(price: String, count: String): Long? {
         val unit = price.trim().replace(",", "").toBigDecimalOrNull() ?: return null
@@ -99,7 +111,8 @@ object AuctionRules {
         return Advice(status, amounts, bid, clues, value, cost)
     }
 
-    fun bidText(value: Valuation?, cost: Long?, fee: Long = 0, price: Long? = null, proposed: Boolean = false): String {
+    fun bidText(value: Valuation?, cost: Long?, fee: Long = 0, price: Long? = null, proposed: Boolean = false,
+                step: Long? = null, leading: Boolean = false): String {
         if (value == null || cost == null) return "估值或投入未读全，可点校正"
         val f = NumberFormat.getIntegerInstance(Locale.US)
         val line = value.minVal - cost - fee
@@ -112,11 +125,16 @@ object AuctionRules {
                 append(if (proposed) "\n拟出价 " else "\n当前最高 ")
                 append(f.format(price))
                 append(when {
+                    leading -> " · 已领先，勿加价"
                     price > cap -> " · 超限停手"
                     proposed -> " · 下限净余 ${f.format(line - price)}"
                     price == cap -> " · 不再加价"
                     else -> " · 加价空间 ${f.format(cap - price)}"
                 })
+            }
+            if (price != null && step != null && !proposed) {
+                val next = price + step
+                append("\n下一口 ${f.format(next)}" + if (next > cap) " · 超限停手" else " · 核对余额")
             }
             append("\n仅他人溢价成交时，你分超额的25%")
         }

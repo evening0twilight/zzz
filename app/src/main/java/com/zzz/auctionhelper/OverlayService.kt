@@ -55,6 +55,9 @@ class OverlayService : Service() {
     private lateinit var tvClues: TextView
     private lateinit var scanButton: Button
     private lateinit var editor: HudEditor
+    private val book = ClueBook()
+    private lateinit var records: ClueEditor
+    private lateinit var logButton: Button
     private var lastResult: Advice? = null
     private val rooms = listOf("大众 · 0" to 0L, "新贵 · 5万" to 50000L, "富豪 · 10万" to 100000L)
     private var room = 0
@@ -88,6 +91,7 @@ class OverlayService : Service() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         editor = HudEditor(this, windowManager)
+        records = ClueEditor(this, windowManager, book)
         createNotificationChannel()
     }
 
@@ -169,6 +173,7 @@ class OverlayService : Service() {
 
     private fun releaseProjection(stopProjection: Boolean = true) {
         editor.dismiss()
+        records.dismiss()
         cancelScan("")
         val projection = mediaProjection
         mediaProjection = null
@@ -239,6 +244,7 @@ class OverlayService : Service() {
             text = "校正"
             setOnClickListener {
                 if (!scanButton.isEnabled) return@setOnClickListener
+                records.dismiss()
                 editor.show(lastResult?.value, lastResult?.cost) { v, c, price ->
                     val previous = lastResult
                     val manual = AuctionRules.advise(BoardResult(emptyMap()), v, c, emptyList())
@@ -249,20 +255,37 @@ class OverlayService : Service() {
                 }
             }
         }
+        logButton = Button(this).apply {
+            text = "记录 0"
+            setOnClickListener {
+                if (!scanButton.isEnabled) return@setOnClickListener
+                editor.dismiss()
+                records.show(lastResult, rooms[room].second) { newGame ->
+                    if (newGame) {
+                        logButton.text = "记录 0"
+                        clearResult("已开新局，核对场次后识盘")
+                    } else {
+                        logButton.text = "记录 ${book.known.size}"
+                        lastResult?.let { display(it, proposed) }
+                    }
+                }
+            }
+        }
         val roomButton = Button(this).apply {
             text = rooms[room].first
             setOnClickListener {
+                records.dismiss()
                 room = (room + 1) % rooms.size
                 text = rooms[room].first
                 lastResult?.let { display(it, proposed) }
             }
         }
-        listOf(scanButton, roomButton, edit, btnClose).forEachIndexed { i, button ->
+        listOf(scanButton, logButton, roomButton, edit, btnClose).forEachIndexed { i, button ->
             button.minimumWidth = 0
             button.minWidth = 0
             button.setPadding(1, 0, 1, 0)
             button.textSize = 11f
-            btnRow.addView(button, LinearLayout.LayoutParams(0, -2, listOf(1.25f, 1.55f, .85f, .85f)[i]))
+            btnRow.addView(button, LinearLayout.LayoutParams(0, -2, listOf(1.25f, 1.1f, 1.55f, .75f, .75f)[i]))
         }
 
         val density = resources.displayMetrics.density
@@ -340,11 +363,15 @@ class OverlayService : Service() {
     private fun display(result: Advice, manual: Boolean = false) {
         lastResult = result
         proposed = manual
-        tvStatus.text = result.status
+        logButton.text = "记录 ${book.known.size}"
+        val currentRound = if (book.finalAuction) "最终拍卖" else book.round?.let { "第${it}回合" }.orEmpty()
+        tvStatus.text = listOf(currentRound, result.status).filter { it.isNotBlank() }.joinToString(" · ")
         tvAmounts.text = result.amounts
         tvBid.text = if (result.bid.isBlank()) "" else
-            AuctionRules.bidText(result.value, result.cost, rooms[room].second, result.price, manual)
-        tvClues.text = result.clues
+            AuctionRules.bidText(result.value, result.cost, rooms[room].second + book.early.extra(result.cost), result.price, manual, result.step, result.leading)
+        tvClues.text = listOf(book.earlySummary(result.cost), book.notice,
+            book.deductions().joinToString("\n"), result.clues, "共享与拍得线索点记录补录 · 换局请清空")
+            .filter { it.isNotBlank() }.joinToString("\n")
         (tvBid.parent.parent as? ScrollView)?.scrollTo(0, 0)
     }
 
@@ -382,6 +409,7 @@ class OverlayService : Service() {
         }
         val reader = imageReader ?: return
         editor.dismiss()
+        records.dismiss()
         val id = ++scanId
         scanButton.isEnabled = false
         overlay.visibility = View.INVISIBLE
@@ -431,7 +459,8 @@ class OverlayService : Service() {
                         if (result == null) {
                             clearResult("识盘失败，请重试")
                         } else {
-                            display(result)
+                            book.ingest(result)
+                            display(result.advice)
                         }
                     }
                 }

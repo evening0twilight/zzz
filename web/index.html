@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>拍卖大亨助手 · 绝区零</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><img src="mark.svg" width="39" height="39" alt="">拍卖大亨助手 <sup>2.0</sup></div>
+  <nav><button data-tab="live" class="active">竞拍台</button><button data-tab="review">结算复盘</button><button data-tab="guide">实战手册</button></nav>
+  <div class="secure"><i></i>本地识别 · 画面不上传</div>
+</div></header>
+<main class="wrap">
+<section id="live">
+<div class="toolbar">
+  <div class="group rooms" aria-label="场次"><button class="active" data-fee="0">大众场</button><button data-fee="50000">新贵场</button><button data-fee="100000">富豪场</button></div>
+  <span id="feeLabel">入场费 0</span>
+  <div class="grow"></div>
+  <button id="pip" class="ghost"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M12 11h7v6h-7z"/></svg>悬浮小窗</button>
+  <button id="reset" class="ghost"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>新一局</button>
+</div>
+<div class="dashboard">
+<div class="panel monitor">
+  <div class="head"><h2><b class="live-dot"></b>游戏画面</h2><span id="source">未连接</span><div class="grow"></div><button class="inline" id="demo">试用示例</button><button class="inline" id="disconnect" hidden>停止共享</button></div>
+  <div class="viewport" id="drop">
+    <div id="empty">
+      <img src="crate.svg" alt="" class="crate">
+      <h1>接入你的拍卖画面</h1>
+      <p>选择《绝区零》游戏窗口，或拖入、粘贴截图</p>
+      <div class="pair">
+      <button class="primary" id="start"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M7 21h10"/></svg>选择游戏窗口</button>
+      <button id="load"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M3 14v6h18v-6"/></svg>导入截图</button>
+      </div>
+    </div>
+    <div id="preview" hidden><video muted playsinline id="video" hidden></video><canvas id="frame"></canvas><div id="overlay"></div></div>
+    <div id="loading" hidden><div id="progress"></div></div>
+  </div>
+  <input id="file" type="file" accept="image/*" hidden>
+  <div id="controls" hidden>
+    <button id="scan" class="primary">一键识盘</button><button id="next">换图</button><button id="calibrate">框选画面</button>
+    <button id="fit" hidden>还原</button><label class="auto"><input type="checkbox" id="auto">自动识盘</label>
+  </div>
+  <p class="message" id="message" role="status" hidden></p>
+  <div class="colors" id="colors"></div>
+  <div class="warning" id="warning" hidden>紫货偏多，留意占格不超过 4 格的工业紫。紫格数不等于件数。</div>
+</div>
+<aside class="panel decision">
+  <div class="head"><h2>出价建议</h2><span id="phase">等待识盘</span><div class="grow"></div><span id="stamp"></span></div>
+  <div class="offer">
+    <div class="small">建议最高出价 <span id="margin">预留 10%</span></div>
+    <div id="cap">—</div>
+    <div class="footline"><span>参考保本线</span><strong id="line">—</strong></div>
+  </div>
+  <div class="form">
+    <label>参考估值下限<input id="lo" inputmode="decimal" placeholder="未读到"></label>
+    <label>参考估值上限<input id="hi" inputmode="decimal" placeholder="选填"></label>
+    <label>本局投入<input id="cost" inputmode="decimal" placeholder="不含场费"></label>
+    <label>当前最高价<input id="price" inputmode="decimal" placeholder="选填"></label>
+    <label>最低加价<input id="step" inputmode="decimal" placeholder="看游戏按钮"></label>
+    <label>可用余额<input id="balance" inputmode="decimal" placeholder="选填"></label>
+  </div>
+  <div id="hint" role="status">等待翻牌或点击识盘，也可手动填写估值与投入。</div>
+</aside>
+</div>
+<div class="columns">
+<section class="panel intel">
+  <div class="head"><h2>本局线索</h2><span id="count">已知 0</span><div class="grow"></div>
+  <select id="round" aria-label="线索回合"><option>第 1 回合</option><option>第 2 回合</option><option>第 3 回合</option><option>第 4 回合</option><option>最终拍卖</option></select>
+  </div>
+  <div id="candidates"></div>
+  <div class="entry"><input id="clueText" placeholder="补录已获得的共享、私人或拍得线索" maxlength="160"><button id="add">＋ 记入</button></div>
+  <div id="insights"></div>
+  <div id="book"></div>
+  <p class="note">识别到绿勾时自动记入，候选卡需确认获得。重复识盘会去重，换局请点「新一局」。</p>
+</section>
+<section class="panel early">
+  <div class="head"><h2>提前竞拍</h2><span id="earlyState">未发起</span><div class="grow"></div><button class="inline" id="undo" hidden>撤销记录</button></div>
+  <div class="entry"><input id="early" inputmode="decimal" aria-label="提前竞拍费用" placeholder="画面中的抢拍费"><button id="mine">我发起</button><button id="theirs">他人发起</button></div>
+  <div id="earlyTip"></div><label id="includedLabel" hidden><input type="checkbox" id="included">已计入屏显投入</label>
+  <p class="note">第 2 回合共享线索公示起，全场限一次。发起者多得一条私人线索，并按起拍价参拍。请在游戏内操作。</p>
+</section>
+</div>
+<section class="panel average">
+<div class="head"><h2>均价核算</h2><span>仅计算同一范围</span></div>
+<div class="entry"><select id="mode" aria-label="核算类型"><option>全箱每格均价</option><option>分组平均单件价值</option></select><input id="avg" inputmode="decimal" placeholder="线索中的均价"><input id="qty" inputmode="numeric" placeholder="实际总占格"><strong id="total">—</strong><button id="apply" disabled>用作整箱估值</button></div>
+<p class="note" id="avgTip">120 是棋盘容量。只在已知实际总占格时换算整箱价值，避免用显色格数代替。</p>
+</section>
+</section>
+<section id="review" class="panel info" hidden>
+<h1>结算复盘</h1><p>从结算页抄入「盲盒价值」和「获拍者花费」。花费已经含有获拍者的费用。</p>
+<div class="form"><label>盲盒价值<input id="real" inputmode="decimal"></label><label>获拍者花费<input id="spent" inputmode="decimal"></label><label>自己总费用（含场费）<input id="paid" inputmode="decimal"></label></div>
+<div class="pair"><article>获拍者净收益<strong id="won">—</strong></article><article>若你未拍中，估算净收益<strong id="miss">—</strong></article></div>
+<p>未拍中时，按获拍者超额花费的 25% 减自己的总费用估算。获拍者没有返还，最终以游戏结算为准。</p>
+<button id="reviewSample">填入复盘示例</button> <button id="reviewClear">清空</button>
+</section>
+<section id="guide" class="panel info" hidden>
+<h1>实战手册</h1>
+<h3>01　先看场费，再看信息差</h3><p>大众场免费，新贵场 5 万，富豪场 10 万。选对场次后照抄「本局投入」，场费由助手另扣。四轮线索花费已累计，别把每轮投入相加。每局四人，最多四轮收集线索，先个人选购，再公示共享线索，最后拍卖珍贵线索。</p>
+<h3>02　把线索放在一起看</h3><p>全箱均价搭配实际占格最有用。分品类、品质、尺寸的平均单件价值只能乘该组件数。例如「占格恰好为 6 格」的单件均价 1,500，代表每件值 1,500，不能再乘 6。相同范围的件数和均价可在本局线索中配对。紫色小件先核实工业类和轮廓，再决定是否追加线索。</p>
+<h3>03　抢拍要算成本</h3><p>第 2 回合共享阶段起才可以发起。已知全箱均价与总格数、有足够利润覆盖费用时才值得考虑。发起将提前结束后续线索回合，也会自动按起拍价参拍。只有看到游戏确认后才记录归属。</p>
+<h3>04　先算下一口，再决定跟不跟</h3><p>按估值下限减全部费用得到参考保本线，默认再留一成余量。参考区间随已知信息变动，无法保证盈利。看清最低加价、剩余次数、余额和是否已领先。未拍中时，只有他人溢价才可能分得超额的 25%，仍需承担自己的费用。</p>
+<h3>05　识盘与隐私</h3><p>优先使用 Chrome 或 Edge，选择完整游戏窗口。窗口含边框或黑边时点「框选画面」拖选游戏内容。粘贴截图或按空格手动刷新。自动识盘约每 3 秒一次。切到新一局先重置。截图、线索和报价只在本页内存中处理，刷新即清空。识别有误可点数字直接校正，校正时会暂停自动识盘。</p>
+<p><a href="https://zenless.hoyoverse.com/zh-cn/news/167599" target="_blank" rel="noreferrer">官方玩法</a>　<a href="https://www.miyoushe.com/zzz/article/79927897" target="_blank" rel="noreferrer">实战结算</a>　<a href="https://www.reddit.com/r/EnigmaLabyrinthZZZ/comments/1yhfnue/100m_bid_coins_in_3_days_statistics_strategies/" target="_blank" rel="noreferrer">社区样本</a></p>
+</section>
+</main>
+<footer class="wrap">玩家自制工具　/　仅供参考，请在游戏内核对并手动出价。<span>AUCTION DESK　·　V2.0</span></footer>
+<script type="module" src="app.mjs"></script>
+</body></html>

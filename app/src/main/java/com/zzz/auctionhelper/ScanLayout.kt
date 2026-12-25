@@ -6,6 +6,48 @@ data class ScanLayout(
     val board: Region, val valuation: Region, val cost: Region, val clues: Region,
     val price: Region, val finalAuction: Boolean
 ) {
+    val bidStep: Region get() {
+        val scale = (board.right - board.left) / 446
+        return Region(.5 + 234 * scale, 411.0 / 589, .5 + 338 * scale, 445.0 / 589)
+    }
+
+    val leadButton: Region get() {
+        val scale = (board.right - board.left) / 446
+        return Region(.5 + 357 * scale, 528.0 / 589, .5 + 455 * scale, 561.0 / 589)
+    }
+
+    val earlyCost: Region get() {
+        val scale = (board.right - board.left) / 446
+        return Region(.5 - 175 * scale, 538.0 / 589, .5 - 86 * scale, 569.0 / 589)
+    }
+
+    val roundLabel: Region get() {
+        val scale = (board.right - board.left) / 446
+        return Region(.5 - 134 * scale, 15.0 / 589, .5 - 48 * scale, 53.0 / 589)
+    }
+
+    // 只看每张卡右下的绿色大勾，避开左侧的头像确认、品级图标和绿色文字。
+    fun acquiredSlots(w: Int, h: Int, pixel: (Int, Int) -> Int): Set<Int> {
+        if (finalAuction) return emptySet()
+        return (0..2).filterTo(mutableSetOf()) { slot ->
+            var count = 0
+            val rows = mutableSetOf<Int>()
+            val columns = mutableSetOf<Int>()
+            for (dy in 0..60 step 3) for (dx in 0..60 step 3) {
+                val x = (w / 2 + (399 + dx) * h / 589).coerceAtMost(w - 1)
+                val y = (175 + slot * 118 + dy) * h / 589
+                val color = pixel(x, y)
+                val green = color ushr 8 and 255
+                if (green >= 105 && green > (color ushr 16 and 255) + 32 && green > (color and 255) + 36) {
+                    count++
+                    rows += dy
+                    columns += dx
+                }
+            }
+            count >= 55 && rows.size >= 12 && columns.size >= 12
+        }
+    }
+
     companion object {
         val wide = forScreen(1280, 589)
 

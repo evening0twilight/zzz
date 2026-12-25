@@ -31,3 +31,24 @@ jobs:
           name: zzz-auction-tycoon-debug-apk
           if-no-files-found: error
           path: app/build/outputs/apk/debug/app-debug.apk
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test web auction rules and package the offline desk
+        run: |
+          node --test tests/auction.test.mjs
+          node scripts/standalone.mjs dist/Auction-Desk-2.0.html
+      - name: Upload standalone HTML
+        uses: actions/upload-artifact@v4
+        with:
+          name: auction-desk-offline
+          path: dist/Auction-Desk-2.0.html
+          if-no-files-found: error
+      - name: Upload deployable site
+        uses: actions/upload-artifact@v4
+        with:
+          name: auction-desk-web
+          path: web/
+          if-no-files-found: error
