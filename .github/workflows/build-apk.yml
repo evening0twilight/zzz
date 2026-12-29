@@ -26,10 +26,14 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
+
       - name: Prepare pinned auction engine and ARM64 solver
         run: |
           python scripts/prepare_pc.py
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
           python -m pip install 'cmake<4' ninja numpy==1.26.2 pillow==11.0.0 highspy==1.16.1
           PYTHONPATH=.mobile-deps/python:app/src/main/python python -m unittest discover -s tests -p 'test_mobile*.py'
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" scripts/build_highs.sh
