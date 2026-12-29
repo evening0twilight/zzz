@@ -81,7 +81,7 @@ class MainActivity : AppCompatActivity() {
                 addView(label("拍卖大亨助手", 22, body, true))
                 addView(label("绝区零   /   迷宫诡域", 12, muted))
             }, weighted())
-            addView(label("v2.0", 13, accent, true))
+            addView(label("v3.4", 13, accent, true))
         }
         page.addView(header, width, WRAP_CONTENT)
         val sections = column().apply {
@@ -115,10 +115,32 @@ class MainActivity : AppCompatActivity() {
         ), spaced(14))
         start = action("", accent, ink) { begin() }
         addView(start, spaced(14))
+        val loading = label("正在预加载识别模型，可先选择游戏…", 12, muted)
+        addView(loading, spaced(6))
+        ScannerRuntime.prepare(applicationContext, loading)
         addView(label(
-            "回到拍卖界面点「一键识盘」。核对游戏中的估值、投入和下一口价格后再决定是否跟价。",
+            "线索推荐会在对应按钮旁标出。点侧边建议看详情，拖动换边。仅共享游戏时请在设置中选择「仅游戏」。",
             13, muted
         ), spaced(9))
+        val check = label("", 12, muted)
+        lateinit var test: MaterialButton
+        test = action("离线自检", Color.parseColor("#303238"), body) {
+            test.isEnabled = false
+            check.text = "正在检查文字识别、图鉴与估值引擎…"
+            Thread {
+                val report = runCatching {
+                    AuctionScanner(applicationContext).use { it.selfTest() }
+                }.getOrElse { "自检失败 · " + (it.message ?: it.javaClass.simpleName).take(180) }
+                runOnUiThread {
+                    if (!isDestroyed) {
+                        check.text = report
+                        test.isEnabled = true
+                    }
+                }
+            }.start()
+        }
+        addView(test, spaced(12))
+        addView(check, spaced(4))
         addView(action("查看竞拍攻略", Color.parseColor("#303238"), body) { showGuide() }, spaced(12))
     }
 
@@ -232,8 +254,8 @@ class MainActivity : AppCompatActivity() {
             .setMessage(
                 "选线索\n先看能否补足已知信息。全箱平均格价需要乘实际占格数，不能直接乘 120。单类均价只对应该类件数。金色也可能比红色值钱，小块工业紫值得核实。\n\n" +
                 "提前竞拍\n第 2 回合共享线索阶段起可付费发起。先看抢拍费，再判断信息优势。抢拍会自动按起拍价参与，仍可能被别人买走。\n\n" +
-                "最终出价\n只看当前价容易跟过头。每人最多出价 5 次，先核对下一口和余额。参考估值会随线索变化，按下限扣除投入并留余量，信息不足时可以停手。\n\n" +
-                "结束共享\n在悬浮窗点「关闭」，或通过系统停止共享。"
+                "最终出价\n只看当前价容易跟过头。每人最多出价 5 次，先核对下一口和余额。在设置里选择 PC 估值策略和风险偏好，核对场次、投入、线索及价格后再操作。\n\n" +
+                "结束共享\n在悬浮窗点「退出」，或通过系统停止共享。"
             )
             .setPositiveButton("知道了", null)
             .show()

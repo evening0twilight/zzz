@@ -1,109 +1,86 @@
 package com.zzz.auctionhelper
 
+import android.content.Context
 import android.graphics.Bitmap
-import android.util.Log
+import androidx.annotation.Keep
+import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
-import kotlin.math.roundToInt
+import org.json.JSONArray
+import org.json.JSONObject
+import java.nio.ByteBuffer
 
-/** 仅在识盘工作线程上使用。所有识别请求共用同一帧，互不依赖。 */
-class AuctionScanner : AutoCloseable {
+/** One serialized worker owns Python, OCR, and the cross-frame PC match session. */
+class AuctionScanner(private val context: Context) : AutoCloseable {
     private val recognizer = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
+    private val pc = lazy { PcLineReader(context.applicationContext) }
 
-    fun scan(frame: Bitmap): ScanResult {
-        val w = frame.width
-        val h = frame.height
-        val pixels = IntArray(w * h)
-        frame.getPixels(pixels, 0, w, 0, 0, w, h)
-        fun pixel(x: Int, y: Int) = pixels[y * w + x]
-        val layout = ScanLayout.locate(w, h, ::pixel)
-            ?: return ScanResult(Advice("请在横屏拍卖界面识盘", "未定位到棋盘，可手动校正", "", "", null, null), located = false)
-        val board = BoardAnalyzer.analyze(w, h, layout.board, ::pixel)
-        val crops = mutableListOf<Bitmap>()
+    @Keep
+    fun readLine(data: ByteArray, width: Int): String = pc.value.read(data, width)
+
+    private val advisor = lazy {
+        synchronized(Python::class.java) {
+            if (!Python.isStarted()) Python.start(AndroidPlatform(context.applicationContext))
+        }
+        Python.getInstance().getModule("mobile_advisor")
+            .callAttr("Advisor", context.noBackupFilesDir.resolve("matches").path, this)
+    }
+
+    fun scan(data: ByteArray, width: Int, height: Int, stride: Int, config: String): JSONObject =
+        JSONObject(advisor.value.callAttr("scan", data, width, height, stride, config).toString())
+
+    // Never run a fake frame through the PC match pipeline. ML Kit can initialize
+    // on its own executor while we load the catalog, Python and ONNX on ours.
+    fun warmUp() {
+        val blank = Bitmap.createBitmap(96, 48, Bitmap.Config.ARGB_8888)
+        recognizer.process(InputImage.fromBitmap(blank, 0)).addOnCompleteListener { blank.recycle() }
+        advisor.value
+        pc.value.read(ByteArray(3 * 48 * 320 * 4), 320)
+    }
+
+    fun selfTest(): String {
+        val result = scan(ByteArray(1280 * 720 * 4), 1280, 720, 5120, """{"strategy":"1207"}""")
+        check(result.has("head"))
+        return advisor.value.callAttr("self_test").toString()
+    }
+
+    fun reset() {
+        if (advisor.isInitialized()) advisor.value.callAttr("reset")
+    }
+
+    // Called from Python for each uncached crop requested by VisionAnalyzer.
+    @Keep
+    fun recognize(rgba: ByteArray, width: Int, height: Int): String {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        bitmap.copyPixelsFromBuffer(ByteBuffer.wrap(rgba))
+        val scaled = Bitmap.createScaledBitmap(bitmap, width * 2, height * 2, true)
         try {
-            crops += crop(frame, layout.valuation)
-            crops += crop(frame, layout.cost)
-            crops += crop(frame, if (layout.finalAuction) layout.price else layout.clues)
-            if (!layout.finalAuction) {
-                crops += crop(frame, layout.roundLabel)
-                crops += crop(frame, layout.earlyCost)
-            } else {
-                crops += crop(frame, layout.bidStep)
-                crops += crop(frame, layout.leadButton)
+            val result = Tasks.await(recognizer.process(InputImage.fromBitmap(scaled, 0)))
+            val lines = JSONArray()
+            for (line in result.textBlocks.flatMap { it.lines }
+                .sortedWith(compareBy({ (it.boundingBox?.centerY() ?: 0) / 14 }, { it.boundingBox?.left }))) {
+                val corners = line.cornerPoints ?: continue
+                if (corners.size != 4) continue
+                val box = JSONArray()
+                for (point in corners) box.put(JSONArray().put(point.x / 2.0).put(point.y / 2.0))
+                lines.put(JSONArray().put(box).put(line.text).put(line.confidence.toDouble()))
             }
-            val tasks = crops.map { bitmap ->
-                try {
-                    recognizer.process(InputImage.fromBitmap(bitmap, 0))
-                } catch (e: Exception) {
-                    Tasks.forException<Text>(e)
-                }
-            }
-            val results = tasks.mapIndexed { index, task ->
-                try {
-                    Tasks.await(task)
-                } catch (e: Exception) {
-                    Log.w("AuctionScanner", "区域 ${index + 1} 识别失败", e)
-                    null
-                }
-            }
-            val cards = if (layout.finalAuction) emptyList() else cardTexts(results[2], crops[2].height)
-            val acquired = layout.acquiredSlots(w, h, ::pixel)
-            val round = if (layout.finalAuction) null else results.getOrNull(3)?.text?.let { raw ->
-                Regex("([1234])回[合台]").find(raw.replace(" ", ""))?.groupValues?.get(1)?.toIntOrNull()
-            }
-            val computed = AuctionRules.advise(
-                board,
-                AuctionRules.valuation(results[0]?.text.orEmpty()),
-                AuctionRules.cost(results[1]?.text.orEmpty()),
-                cards.mapIndexed { index, line -> if (index in acquired) "" else line }
-            ).let { advice ->
-                if (!layout.finalAuction) advice else advice.copy(
-                    price = AuctionRules.cost(results[2]?.text.orEmpty()),
-                    finalAuction = true,
-                    step = AuctionRules.parseStep(results[3]?.text.orEmpty()),
-                    leading = "领先" in results[4]?.text.orEmpty(),
-                    clues = "最终拍卖 · 核对最低加价、剩余次数和余额，已领先时无需再加价。"
-                )
-            }
-            val early = if (layout.finalAuction) null else AuctionRules.cost(results.getOrNull(4)?.text.orEmpty())?.takeIf { it > 0 }
-            return ScanResult(computed, round, cards, acquired, earlyPrice = early)
+            return lines.toString()
         } finally {
-            crops.forEach { it.recycle() }
+            scaled.recycle()
+            bitmap.recycle()
         }
     }
 
-    private fun crop(frame: Bitmap, region: Region): Bitmap {
-        val (x1, y1, x2, y2) = region
-        val x = (frame.width * x1).roundToInt()
-        val y = (frame.height * y1).roundToInt()
-        val w = (frame.width * x2).roundToInt().coerceAtMost(frame.width) - x
-        val h = (frame.height * y2).roundToInt() - y
-        val part = Bitmap.createBitmap(frame, x, y, w, h)
-        // 放大小字，尤其是高度不足 32 像素的金额条。
-        val scale = maxOf(1.0, 480.0 / w, 48.0 / h)
-        if (scale == 1.0) return part
-        val scaled = Bitmap.createScaledBitmap(part, (w * scale).roundToInt(), (h * scale).roundToInt(), true)
-        if (scaled !== part) part.recycle()
-        return scaled
-    }
-
-    private fun cardTexts(text: Text?, height: Int): List<String> {
-        val cards = List(3) { StringBuilder() }
-        val lines = text?.textBlocks.orEmpty().flatMap { it.lines }
-            .sortedWith(compareBy({ it.boundingBox?.top }, { it.boundingBox?.left }))
-        for (line in lines) {
-            val y = line.boundingBox?.centerY() ?: continue
-            if ((y * 3) % height < height * .6) {
-                cards[(y * 3 / height).coerceIn(0, 2)].append(line.text)
-            }
+    override fun close() {
+        try {
+            if (advisor.isInitialized()) advisor.value.callAttr("close")
+        } finally {
+            recognizer.close()
+            if (pc.isInitialized()) pc.value.close()
         }
-        val raw = text?.text.orEmpty()
-        if ("出价" in raw || "加价" in raw) return emptyList()
-        return cards.map { it.toString().takeIf { line -> line.any { c -> c in '一'..'龥' } }.orEmpty() }
     }
-
-    override fun close() = recognizer.close()
 }
