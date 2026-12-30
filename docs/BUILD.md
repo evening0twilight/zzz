@@ -108,3 +108,20 @@ Use HTTPS for deployment. Serve workers, JavaScript modules, WebAssembly and lan
 - 自动模式在识别期间检查局面。约 1.4 秒没有可核对的新帧时暂停建议。连续约 2.3 秒取不到帧时尝试替换读取通道。连续失败时降低分辨率，重试间隔最长 2 秒。手动模式仅自动补试一次。系统撤销共享后需要重新授权。
 - Android captures the game with MediaProjection. The adapter centers the board in a 16∶9 crop and reads fixed fields with PP-OCRv4. Offline ML Kit assists with other regions. The PC engine's `FramePipeline` makes the decision.
 - Automatic scans check for changes while processing. Advice pauses after roughly 1.4 seconds without a fresh frame to verify. After about 2.3 seconds without frames, the app tries to replace the reader. Repeated failures reduce the capture resolution and increase the retry interval up to 2 seconds. Manual scans retry once. If Android ends screen sharing, you must grant access again.
+
+## 项目主页 · Project site
+
+[发布工作流](../.github/workflows/pages.yml) 使用 Node 22，从五份 README 生成静态页面。修改指南时保留简介、使用条件引用块和五个二级标题的顺序。各语言的搜索标题和摘要在 [locales.mjs](../site/locales.mjs)。浏览器工具仍可独立构建。
+
+The Pages workflow renders the five README files with Node 22. Preserve the introduction, requirements blockquote and order of the five level-two sections. Localized metadata lives in [locales.mjs](../site/locales.mjs). The standalone web tool has no npm build dependency.
+
+```sh
+npm ci --prefix site --ignore-scripts
+node site/build.mjs
+node site/check.mjs
+python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/pages
+```
+
+[网站地图 / Sitemap](https://evening0twilight.github.io/zzz/sitemap.xml) 覆盖五份使用指南和网页版。项目位于 `/zzz/` 子目录，域名根目录的抓取策略由站点所有者管理。
+
+The sitemap covers five guides and the calculator. The project lives at `/zzz/`. Host-wide crawler rules belong to the domain root.

@@ -43,7 +43,7 @@ h2{font-weight:750;font-size:17px;letter-spacing:.2px}
 .viewport.drag{border-color:var(--green)}
 #empty{text-align:center;position:relative;padding:8px}
 .crate{display:block;width:238px;margin:0 auto 4px;filter:drop-shadow(0 12px 10px #07090990)}
-h1{font-size:24px;letter-spacing:-.6px}
+#empty h3,.info>h2{margin:0;font-size:24px;letter-spacing:-.6px}
 #empty p{font-size:14px;margin:6px 0 23px;color:var(--muted)}
 .pair{justify-content:center;gap:12px}
 .primary{color:#13160e;background:var(--green);border-color:var(--green)}
@@ -96,7 +96,7 @@ input::placeholder{color:#858b96;font-size:13px}
 .row>div{flex:1}
 .average .entry{flex-wrap:wrap}
 #total{min-width:100px;text-align:center;font:600 17px var(--mono);color:var(--green)}
-footer{display:flex;justify-content:space-between;padding:24px 0 38px}
+footer{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;padding:24px 0 38px}
 footer span{font:11px var(--mono);letter-spacing:1px}
 .info{max-width:860px;padding:32px;margin:32px auto}
 .info p{color:#c3c9d0;line-height:1.9;margin:13px 0}
@@ -107,4 +107,4 @@ article strong{display:block;color:var(--green);font:700 26px var(--mono);margin
 a{color:var(--green)}
 @media(max-width:960px){.bar{gap:30px}.secure{font-size:0}.dashboard,.columns{grid-template-columns:1fr 370px;gap:10px}.colors div{gap:6px;flex-direction:column}.viewport{margin:0 8px}#empty p{font-size:12px}.entry{flex-wrap:wrap}.entry input{flex-basis:110px}}
 @media(max-width:800px){.dashboard,.columns{grid-template-columns:1fr}.bar{gap:4px;flex-wrap:wrap;padding-top:13px;height:auto}.brand{font-size:18px}nav{order:3;height:46px;width:100%}.secure{font-size:11px}.toolbar{gap:5px;padding:14px 0;flex-wrap:wrap}.group button{padding:5px 10px}.ghost{padding:5px}.colors div{flex-direction:row;font-size:12px}.colors b{font-size:14px}.viewport{min-height:320px}.info{padding:20px}.info .form{grid-template-columns:1fr}.head{padding:15px;gap:7px}.info .pair{display:block}.info article{margin:8px auto}footer span,#feeLabel{display:none}.entry{padding:0 14px}}
-@media(max-width:480px){.secure,#pip{display:none}.pair button{padding:10px;font-size:13px}.colors div{gap:5px}.colors i{width:6px;height:6px}#empty h1{font-size:21px}.auto{margin-left:0}}
+@media(max-width:480px){.secure,#pip{display:none}.pair button{padding:10px;font-size:13px}.colors div{gap:5px}.colors i{width:6px;height:6px}#empty h3{font-size:21px}.auto{margin-left:0}}

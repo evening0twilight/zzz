@@ -1,6 +1,6 @@
 # 拍卖大亨助手 · 网页版 2.0
 
-[返回安卓首页](../README.md) · [构建与本地部署](BUILD.md) · [网页源码](../web/)
+[打开在线估价工具](https://evening0twilight.github.io/zzz/web/) · [返回安卓首页](../README.md) · [构建与本地部署](BUILD.md) · [网页源码](../web/)
 
 网页和单文件离线版继续使用原来的简化规则，下面的 10% 余量等说明只适用于网页。可从已有 [Actions 构建](https://github.com/evening0twilight/zzz/actions/workflows/build-apk.yml) 下载相应网页产物。
 

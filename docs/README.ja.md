@@ -2,7 +2,7 @@
 
 [简体中文](../README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · **日本語** · [한국어](README.ko.md)
 
-**[Android 3.4 テスト版 APK をダウンロード](https://github.com/evening0twilight/zzz/releases/download/v3.4/zzz-auction-android-arm64.apk)** · [リリースノート](https://github.com/evening0twilight/zzz/releases/tag/v3.4) · [SHA-256](https://github.com/evening0twilight/zzz/releases/download/v3.4/SHA256SUMS)
+**[Android 3.4 テスト版 APK をダウンロード](https://github.com/evening0twilight/zzz/releases/download/v3.4/zzz-auction-android-arm64.apk)** · [リリースノート](https://github.com/evening0twilight/zzz/releases/tag/v3.4) · [SHA-256](https://github.com/evening0twilight/zzz/releases/download/v3.4/SHA256SUMS) · [プロジェクトサイト](https://evening0twilight.github.io/zzz/ja/) · [Web 版](https://evening0twilight.github.io/zzz/web/)
 
 『ゼンレスゾーンゼロ』の「拍卖大亨」で、**どのヒントを買うか、箱全体の推定価値はいくらか、いくらまで入札するか**をゲーム画面の端に表示します。購入や入札はプレイヤー自身が行います。
 

@@ -2,7 +2,7 @@
 
 **简体中文** · [繁體中文](docs/README.zh-TW.md) · [English](docs/README.en.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md)
 
-**[下载 Android 3.4 测试版 APK](https://github.com/evening0twilight/zzz/releases/download/v3.4/zzz-auction-android-arm64.apk)** · [版本说明](https://github.com/evening0twilight/zzz/releases/tag/v3.4) · [SHA-256](https://github.com/evening0twilight/zzz/releases/download/v3.4/SHA256SUMS)
+**[下载 Android 3.4 测试版 APK](https://github.com/evening0twilight/zzz/releases/download/v3.4/zzz-auction-android-arm64.apk)** · [版本说明](https://github.com/evening0twilight/zzz/releases/tag/v3.4) · [SHA-256](https://github.com/evening0twilight/zzz/releases/download/v3.4/SHA256SUMS) · [项目主页](https://evening0twilight.github.io/zzz/) · [在线估价工具](https://evening0twilight.github.io/zzz/web/)
 
 在《绝区零》拍卖大亨里，用悬浮窗查看**该买哪条线索、整箱大约值多少、最高出到多少**。助手在本机识别画面，购买和竞价都由你操作。
 

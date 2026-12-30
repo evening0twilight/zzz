@@ -2,7 +2,7 @@
 
 [简体中文](../README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [日本語](README.ja.md) · **한국어**
 
-**[Android 3.4 테스트 APK 다운로드](https://github.com/evening0twilight/zzz/releases/download/v3.4/zzz-auction-android-arm64.apk)** · [출시 안내](https://github.com/evening0twilight/zzz/releases/tag/v3.4) · [SHA-256](https://github.com/evening0twilight/zzz/releases/download/v3.4/SHA256SUMS)
+**[Android 3.4 테스트 APK 다운로드](https://github.com/evening0twilight/zzz/releases/download/v3.4/zzz-auction-android-arm64.apk)** · [출시 안내](https://github.com/evening0twilight/zzz/releases/tag/v3.4) · [SHA-256](https://github.com/evening0twilight/zzz/releases/download/v3.4/SHA256SUMS) · [프로젝트 홈](https://evening0twilight.github.io/zzz/ko/) · [웹 계산기](https://evening0twilight.github.io/zzz/web/)
 
 《젠레스 존 제로》의 「拍卖大亨」에서 **어떤 단서를 살지, 상자 전체의 예상 가치는 얼마인지, 얼마까지 입찰할지** 화면 가장자리에서 확인할 수 있습니다. 단서 구매와 입찰은 플레이어가 직접 합니다.
 

@@ -12,3 +12,5 @@ outputs/
 *.jks
 *.keystore
 *.apk
+/site/node_modules/
+/dist/

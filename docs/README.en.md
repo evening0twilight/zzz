@@ -2,7 +2,7 @@
 
 [简体中文](../README.md) · [繁體中文](README.zh-TW.md) · **English** · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-**[Download the Android 3.4 beta APK](https://github.com/evening0twilight/zzz/releases/download/v3.4/zzz-auction-android-arm64.apk)** · [Release notes](https://github.com/evening0twilight/zzz/releases/tag/v3.4) · [SHA-256](https://github.com/evening0twilight/zzz/releases/download/v3.4/SHA256SUMS)
+**[Download the Android 3.4 beta APK](https://github.com/evening0twilight/zzz/releases/download/v3.4/zzz-auction-android-arm64.apk)** · [Release notes](https://github.com/evening0twilight/zzz/releases/tag/v3.4) · [SHA-256](https://github.com/evening0twilight/zzz/releases/download/v3.4/SHA256SUMS) · [Project site](https://evening0twilight.github.io/zzz/en/) · [Web calculator](https://evening0twilight.github.io/zzz/web/)
 
 A floating guide for the **拍卖大亨** auction in *Zenless Zone Zero*. See which clue to buy, what the whole lot might be worth and how high to bid. You make every purchase and bid yourself.
 

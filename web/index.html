@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>拍卖大亨助手 · 绝区零</title>
+<title>绝区零拍卖大亨在线估价计算器｜线索识别与出价建议</title>
+<meta name="description" content="在浏览器中导入绝区零拍卖大亨截图或共享游戏窗口，识别棋盘、记录线索、估算保本线与最高出价，结算后复盘净收益。支持手动修正读数。">
 <link rel="icon" href="mark.svg">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header><div class="wrap bar">
-  <div class="brand"><img src="mark.svg" width="39" height="39" alt="">拍卖大亨助手 <sup>2.0</sup></div>
+  <h1 class="brand"><img src="mark.svg" width="39" height="39" alt="">绝区零拍卖大亨助手 <sup>2.0</sup></h1>
   <nav><button data-tab="live" class="active">竞拍台</button><button data-tab="review">结算复盘</button><button data-tab="guide">实战手册</button></nav>
   <div class="secure"><i></i>本地识别 · 画面不上传</div>
 </div></header>
@@ -29,7 +30,7 @@
   <div class="viewport" id="drop">
     <div id="empty">
       <img src="crate.svg" alt="" class="crate">
-      <h1>接入你的拍卖画面</h1>
+      <h3>接入你的拍卖画面</h3>
       <p>选择《绝区零》游戏窗口，或拖入、粘贴截图</p>
       <div class="pair">
       <button class="primary" id="start"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M7 21h10"/></svg>选择游戏窗口</button>
@@ -91,14 +92,14 @@
 </section>
 </section>
 <section id="review" class="panel info" hidden>
-<h1>结算复盘</h1><p>从结算页抄入「盲盒价值」和「获拍者花费」。花费已经含有获拍者的费用。</p>
+<h2>结算复盘</h2><p>从结算页抄入「盲盒价值」和「获拍者花费」。花费已经含有获拍者的费用。</p>
 <div class="form"><label>盲盒价值<input id="real" inputmode="decimal"></label><label>获拍者花费<input id="spent" inputmode="decimal"></label><label>自己总费用（含场费）<input id="paid" inputmode="decimal"></label></div>
 <div class="pair"><article>获拍者净收益<strong id="won">—</strong></article><article>若你未拍中，估算净收益<strong id="miss">—</strong></article></div>
 <p>未拍中时，按获拍者超额花费的 25% 减自己的总费用估算。获拍者没有返还，最终以游戏结算为准。</p>
 <button id="reviewSample">填入复盘示例</button> <button id="reviewClear">清空</button>
 </section>
 <section id="guide" class="panel info" hidden>
-<h1>实战手册</h1>
+<h2>实战手册</h2>
 <h3>01　先看场费，再看信息差</h3><p>大众场免费，新贵场 5 万，富豪场 10 万。选对场次后照抄「本局投入」，场费由助手另扣。四轮线索花费已累计，别把每轮投入相加。每局四人，最多四轮收集线索，先个人选购，再公示共享线索，最后拍卖珍贵线索。</p>
 <h3>02　把线索放在一起看</h3><p>全箱均价搭配实际占格最有用。分品类、品质、尺寸的平均单件价值只能乘该组件数。例如「占格恰好为 6 格」的单件均价 1,500，代表每件值 1,500，不能再乘 6。相同范围的件数和均价可在本局线索中配对。紫色小件先核实工业类和轮廓，再决定是否追加线索。</p>
 <h3>03　抢拍要算成本</h3><p>第 2 回合共享阶段起才可以发起。已知全箱均价与总格数、有足够利润覆盖费用时才值得考虑。发起将提前结束后续线索回合，也会自动按起拍价参拍。只有看到游戏确认后才记录归属。</p>

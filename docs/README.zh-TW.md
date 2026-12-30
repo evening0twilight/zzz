@@ -2,7 +2,7 @@
 
 [简体中文](../README.md) · **繁體中文** · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-**[下載 Android 3.4 測試版 APK](https://github.com/evening0twilight/zzz/releases/download/v3.4/zzz-auction-android-arm64.apk)** · [版本說明](https://github.com/evening0twilight/zzz/releases/tag/v3.4) · [SHA-256](https://github.com/evening0twilight/zzz/releases/download/v3.4/SHA256SUMS)
+**[下載 Android 3.4 測試版 APK](https://github.com/evening0twilight/zzz/releases/download/v3.4/zzz-auction-android-arm64.apk)** · [版本說明](https://github.com/evening0twilight/zzz/releases/tag/v3.4) · [SHA-256](https://github.com/evening0twilight/zzz/releases/download/v3.4/SHA256SUMS) · [專案首頁](https://evening0twilight.github.io/zzz/zh-tw/) · [線上估價工具](https://evening0twilight.github.io/zzz/web/)
 
 在《絕區零》的拍賣大亨中，用浮動視窗查看**該買哪條線索、整箱大約值多少、出價上限是多少**。助手在手機上辨識畫面，購買和出價都由你操作。
 
